@@ -54,7 +54,7 @@ func (g *URLTestGroup) rrFillOnAlive(batch *rrBatch, tag string) {
 		return
 	}
 	member := false
-	for _, detour := range g.outbounds {
+	for _, detour := range g.getOutbounds() {
 		if detour.Tag() == tag {
 			member = true
 			break

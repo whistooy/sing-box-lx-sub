@@ -66,15 +66,16 @@ func urgentIndex(network string) int {
 // orderS1 is the order of the probes of a run over every member (S1).
 func (g *URLTestGroup) orderS1() (ordered []adapter.Outbound, first []string) {
 	selectedTCP, selectedUDP := g.selectedLx()
-	ordered = make([]adapter.Outbound, 0, len(g.outbounds))
+	outbounds := g.getOutbounds()
+	ordered = make([]adapter.Outbound, 0, len(outbounds))
 	for _, selected := range []adapter.Outbound{selectedTCP, selectedUDP} {
-		if selected == nil || containsOutbound(ordered, selected) || !containsOutbound(g.outbounds, selected) {
+		if selected == nil || containsOutbound(ordered, selected) || !containsOutbound(outbounds, selected) {
 			continue
 		}
 		ordered = append(ordered, selected)
 		first = append(first, selected.Tag())
 	}
-	for _, member := range g.outbounds {
+	for _, member := range outbounds {
 		if !containsOutbound(ordered, member) {
 			ordered = append(ordered, member)
 		}
@@ -95,7 +96,7 @@ func (g *URLTestGroup) freshAnswers(force bool) map[string]uint16 {
 		lastEnd = rrTime(mark)
 	}
 	window := tickFreshWindow(g.interval, lastEnd, time.Now())
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if record := g.memberRecord(member); record != nil && time.Since(record.Time) < window {
 			answered[member.Tag()] = record.Delay
 		}
@@ -121,8 +122,9 @@ func (g *URLTestGroup) fullRun(ctx context.Context, force bool, finish func()) m
 // (no selection, no history of the selection) moves at once if a seed declares it.
 func (g *URLTestGroup) urgentBegin(force bool, first []string, seed map[string]uint16) {
 	u := &g.urgent
-	leaves := make(map[string][]adapter.Outbound, len(g.outbounds))
-	for _, member := range g.outbounds {
+	outbounds := g.getOutbounds()
+	leaves := make(map[string][]adapter.Outbound, len(outbounds))
+	for _, member := range outbounds {
 		if leaf := RealTag(member, N.NetworkTCP); leaf != "" {
 			leaves[leaf] = append(leaves[leaf], member)
 		}
@@ -249,7 +251,7 @@ func (u *urgentRun) fastestAnswered(g *URLTestGroup, network string) adapter.Out
 		ok   bool
 	)
 	now := time.Now()
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		delay, answered := u.answered[member.Tag()]
 		if !answered || !supportsNetwork(member, network) {
 			continue
