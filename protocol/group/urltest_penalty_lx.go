@@ -142,12 +142,12 @@ func (g *URLTestGroup) memberRecord(member adapter.Outbound) *adapter.URLTestHis
 // memberOf is the member of the group an open went through: the open gets the
 // leaf of the chain hook (dialStartLx), which carries the tag of the member.
 func (g *URLTestGroup) memberOf(outbound adapter.Outbound) adapter.Outbound {
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if member == outbound || member.Tag() == outbound.Tag() {
 			return member
 		}
 	}
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if RealTag(member, N.NetworkTCP) == outbound.Tag() {
 			return member
 		}
@@ -183,7 +183,7 @@ func (r rankedMember) before(other rankedMember) bool {
 // that declare network, except those skip names. ok is false when there is none.
 func (g *URLTestGroup) rankFirst(network string, skip func(adapter.Outbound) bool) (best rankedMember, ok bool) {
 	now := time.Now()
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if !supportsNetwork(member, network) || (skip != nil && skip(member)) {
 			continue
 		}
@@ -202,7 +202,7 @@ func (g *URLTestGroup) rankFirst(network string, skip func(adapter.Outbound) boo
 // firstDeclaring is the first member of the list that declares network: the
 // choice before the first record (S2, H1).
 func (g *URLTestGroup) firstDeclaring(network string) adapter.Outbound {
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if supportsNetwork(member, network) {
 			return member
 		}
@@ -427,7 +427,7 @@ func (g *URLTestGroup) maybeForceRetest() bool {
 func (g *URLTestGroup) penaltyTotal() bool {
 	var sawCandidate bool
 	now := time.Now()
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if g.memberRecord(member) == nil {
 			continue
 		}
