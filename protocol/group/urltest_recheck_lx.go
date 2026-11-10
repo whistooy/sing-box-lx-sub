@@ -131,7 +131,7 @@ func (g *URLTestGroup) notReadyLx(leaf string, err error) bool {
 // other failure ends the series of the member: an ordinary death (K4).
 func (g *URLTestGroup) recheckFailed(ctx context.Context, member string, leaf string, err error) {
 	var target adapter.Outbound
-	for _, candidate := range g.outbounds {
+	for _, candidate := range g.getOutbounds() {
 		if candidate.Tag() == member {
 			target = candidate
 			break
@@ -304,7 +304,7 @@ func (g *URLTestGroup) recheckDue() {
 	}
 	// The order of the list, not of the map.
 	ordered := make([]adapter.Outbound, 0, len(members))
-	for _, member := range g.outbounds {
+	for _, member := range g.getOutbounds() {
 		if containsOutbound(members, member) {
 			ordered = append(ordered, member)
 		}
@@ -436,7 +436,7 @@ func (p *orderedPolicy) recheckSkip(member adapter.Outbound) bool {
 	if current == nil || !p.alive(current) {
 		return false
 	}
-	for _, candidate := range p.g.outbounds {
+	for _, candidate := range p.g.getOutbounds() {
 		switch candidate {
 		case member:
 			return false // at or above the selected one
