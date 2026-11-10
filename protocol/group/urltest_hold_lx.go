@@ -70,14 +70,15 @@ func (g *URLTestGroup) holdCheck(ctx context.Context, fresh bool, probe []adapte
 		}
 	}
 	// Escalation: the failed held node was just probed, skip it in the run.
-	others := make([]adapter.Outbound, 0, len(g.outbounds))
-	for _, detour := range g.outbounds {
+	outbounds := g.getOutbounds()
+	others := make([]adapter.Outbound, 0, len(outbounds))
+	for _, detour := range outbounds {
 		if !failed[detour.Tag()] {
 			others = append(others, detour)
 		}
 	}
 	seed := g.freshAnswers(false)
-	for _, member := range g.outbounds {
+	for _, member := range outbounds {
 		if delay, answered := result[RealTag(member, N.NetworkTCP)]; answered {
 			seed[member.Tag()] = delay
 		}
