@@ -30,6 +30,7 @@ import (
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/direct"
+	sbprovider "github.com/sagernet/sing-box/provider"
 	"github.com/sagernet/sing-box/route"
 	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
@@ -189,6 +190,7 @@ func New(options Options) (*Box, error) {
 	// lx:begin lx-block
 	// SPEC 098 — resolve the root `lx` block into the context before the router
 	// and every node are created.
+	rawOptions := options.Options
 	ctx, err = applyLXOptions(ctx, &options.Options, logFactory.NewLogger("lx"))
 	if err != nil {
 		return nil, err
@@ -369,6 +371,9 @@ func New(options Options) (*Box, error) {
 			// lx: SPEC 092
 			return nil, E.Cause(err, "initialize service[", i, "] ", serviceOptions.Type, "[", tag, "]")
 		}
+	}
+	if err = sbprovider.Install(ctx, router, logFactory, options.Providers, newProviderPrePass(ctx, rawOptions, logFactory.NewLogger("lx"))); err != nil {
+		return nil, err
 	}
 	for i, outboundOptions := range options.Outbounds {
 		var tag string
