@@ -188,6 +188,7 @@ func New(options Options) (*Box, error) {
 	// lx:begin lx-block
 	// SPEC 098 — resolve the root `lx` block into the context before the router
 	// and every node are created.
+	rawOptions := options.Options
 	ctx, err = applyLXOptions(ctx, &options.Options, logFactory.NewLogger("lx"))
 	if err != nil {
 		return nil, err
@@ -345,6 +346,9 @@ func New(options Options) (*Box, error) {
 			// lx: SPEC 092
 			return nil, E.Cause(err, "initialize service[", i, "] ", serviceOptions.Type, "[", tag, "]")
 		}
+	}
+	if err = installProviders(ctx, router, logFactory, rawOptions, options.Providers); err != nil {
+		return nil, err
 	}
 	for i, outboundOptions := range options.Outbounds {
 		var tag string

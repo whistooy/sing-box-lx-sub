@@ -25,6 +25,7 @@ type Manager struct {
 	defaultOutbound  adapter.Outbound
 	sortedOutbounds  []adapter.Outbound
 	lxEndpointClose  // lx: SPEC 030 — endpoint_close_lx.go
+	managerProviderState
 }
 
 func NewManager(logger log.ContextLogger, registry adapter.OutboundRegistry, endpointRegistry adapter.EndpointRegistry, defaultTag string) *Manager {
@@ -69,6 +70,7 @@ func (m *Manager) Initialize(defaultOutboundFallback func() (adapter.Outbound, e
 }
 
 func (m *Manager) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+	defer m.beginStart(stage, scope)()
 	m.access.RLock()
 	sortedOutbounds := m.sortedOutbounds
 	m.access.RUnlock()
@@ -87,7 +89,7 @@ func (m *Manager) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 			prefix = "endpoint/"
 		}
 		name := prefix + outbound.Type() + "[" + outbound.Tag() + "]"
-		err := m.nodeScope(scope, outbound).Start(name, lifecycle, stage) // lx: SPEC 030 — upstream: scope.Start
+		err := m.targetScope(m.nodeScope(scope, outbound), outbound.Tag()).Start(name, lifecycle, stage) // lx: SPEC 030 — upstream: scope.Start
 		if err != nil {
 			return err
 		}
@@ -174,7 +176,7 @@ func (m *Manager) Create(ctx context.Context, router adapter.Router, logger log.
 	if err != nil {
 		return err
 	}
-	return m.add(tag, outbound, false)
+	return m.addOutboundDynamic(ctx, logger, tag, outboundType, outbound)
 }
 
 func (m *Manager) CreateEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, endpointType string, options any) error {
