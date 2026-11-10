@@ -35,7 +35,7 @@ func (s *URLTest) PenaltiesLx() map[string]int32 {
 	}
 	now := time.Now()
 	var penalties map[string]int32
-	for _, member := range group.outbounds {
+	for _, member := range group.getOutbounds() {
 		leaf := RealTag(member, N.NetworkTCP)
 		if leaf == "" {
 			continue
