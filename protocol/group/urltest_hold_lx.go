@@ -64,8 +64,9 @@ func (g *URLTestGroup) holdCheck(ctx context.Context, fresh bool) map[string]uin
 		}
 	}
 	// Escalation: the failed held node was just probed, skip it in the full run.
-	others := make([]adapter.Outbound, 0, len(g.outbounds))
-	for _, detour := range g.outbounds {
+	outbounds := g.getOutbounds()
+	others := make([]adapter.Outbound, 0, len(outbounds))
+	for _, detour := range outbounds {
 		if !failed[detour.Tag()] {
 			others = append(others, detour)
 		}
