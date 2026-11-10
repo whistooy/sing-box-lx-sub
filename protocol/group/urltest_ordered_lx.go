@@ -80,10 +80,11 @@ func (p *orderedPolicy) current() adapter.Outbound {
 	if selected, _ := p.g.selectedLx(); selected != nil {
 		return selected
 	}
-	if len(p.g.outbounds) == 0 {
+	outbounds := p.g.getOutbounds()
+	if len(outbounds) == 0 {
 		return nil
 	}
-	return p.g.outbounds[0]
+	return outbounds[0]
 }
 
 func (p *orderedPolicy) alive(member adapter.Outbound) bool {
@@ -111,13 +112,14 @@ func (p *orderedPolicy) complaintRun(ctx context.Context, member adapter.Outboun
 // the ticker keeps the freshness of SPEC 125.
 func (p *orderedPolicy) run(ctx context.Context, force bool) map[string]uint16 {
 	g := p.g
+	outbounds := g.getOutbounds()
 	current := p.current()
-	if current == nil {
+	if current == nil || len(outbounds) == 0 {
 		return make(map[string]uint16)
 	}
-	count := len(g.outbounds)
+	count := len(outbounds)
 	position := 0
-	for i, member := range g.outbounds {
+	for i, member := range outbounds {
 		if member == current {
 			position = i
 			break
@@ -164,7 +166,7 @@ func (p *orderedPolicy) run(ctx context.Context, force bool) map[string]uint16 {
 	startedAt := make([]time.Time, count)
 	inFlight := 0
 	launch := func(index int, onLadder bool, now time.Time) {
-		member := g.outbounds[index]
+		member := outbounds[index]
 		startedAt[index] = now
 		inFlight++
 		go func() {
@@ -238,11 +240,11 @@ func (p *orderedPolicy) run(ctx context.Context, force bool) map[string]uint16 {
 			if !blocked.IsZero() {
 				return false, blocked
 			}
-			p.moveTo(g.outbounds[found]) // F5, F6
+			p.moveTo(outbounds[found]) // F5, F6
 			return true, blocked
 		}
 		if inFlight == 0 && lowest+1 >= count {
-			p.moveTo(g.outbounds[0]) // F7: nobody answered
+			p.moveTo(outbounds[0]) // F7: nobody answered
 			return true, blocked
 		}
 		return false, blocked
@@ -256,7 +258,7 @@ func (p *orderedPolicy) run(ctx context.Context, force bool) map[string]uint16 {
 		switch state[position] {
 		case answered:
 			if headProbing(state[:position]) == 0 {
-				return p.settle(ctx, current, position, state, &access, result, finish)
+				return p.settle(ctx, outbounds, current, position, state, &access, result, finish)
 			}
 		case failed:
 			done, blocked := decide(now)
@@ -307,7 +309,7 @@ func (p *orderedPolicy) run(ctx context.Context, force bool) map[string]uint16 {
 					stepDown(time.Now()) // the selected member failed before the ladder began
 				}
 			case got.alive:
-				p.found.Store(g.outbounds[alternative()])
+				p.found.Store(outbounds[alternative()])
 			case got.index == lowest && got.index > position && alternative() < 0:
 				stepDown(time.Now()) // the lowest probed member failed: the next one at once
 			}
@@ -329,12 +331,12 @@ func headProbing(states []int) int {
 // settle ends a run whose selected member answered: nothing changes (F3), or the
 // members above that answered are probed again after orderedConfirm and the
 // group moves to the topmost that answered twice (F4).
-func (p *orderedPolicy) settle(ctx context.Context, current adapter.Outbound, position int, state []int, access *sync.Mutex, result map[string]uint16, finish func() map[string]uint16) map[string]uint16 {
+func (p *orderedPolicy) settle(ctx context.Context, outbounds []adapter.Outbound, current adapter.Outbound, position int, state []int, access *sync.Mutex, result map[string]uint16, finish func() map[string]uint16) map[string]uint16 {
 	g := p.g
 	var above []adapter.Outbound
 	for index := 0; index < position; index++ {
 		if state[index] == 1 {
-			above = append(above, g.outbounds[index])
+			above = append(above, outbounds[index])
 		}
 	}
 	if len(above) == 0 {
@@ -468,9 +470,10 @@ func (p *orderedPolicy) dialFailed(ctx context.Context, network string, destinat
 
 // below is the member after member in the list.
 func (p *orderedPolicy) below(member adapter.Outbound) adapter.Outbound {
-	for i, candidate := range p.g.outbounds {
-		if candidate == member && i+1 < len(p.g.outbounds) {
-			return p.g.outbounds[i+1]
+	outbounds := p.g.getOutbounds()
+	for i, candidate := range outbounds {
+		if candidate == member && i+1 < len(outbounds) {
+			return outbounds[i+1]
 		}
 	}
 	return nil
@@ -490,7 +493,7 @@ func (s *URLTest) warnOrderedUDP(group *URLTestGroup) {
 	if !s.ordered {
 		return
 	}
-	for _, member := range group.outbounds {
+	for _, member := range group.getOutbounds() {
 		if !supportsNetwork(member, N.NetworkUDP) {
 			s.logger.Warn("urltest failover: ", member.Tag(), " does not support UDP: while it is selected, UDP through ", s.Tag(), " fails")
 		}
